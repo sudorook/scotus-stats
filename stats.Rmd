@@ -67,7 +67,7 @@ plot_average <- function(measure, ylab) {
 trend <- geom_smooth(method = "loess", formula = y ~ x, colour = "#52514e", fill = "#c3c2b7", linewidth = 0.8)
 ```
 
-The data is the [U.S. Supreme Court Justices Database](https://epstein.usc.edu/justicesdata)
+The data is the [U.S. Supreme Court Justices Database](https://epstein.wustl.edu/justicesdata)
 (October 2022). Charts of the court over time show the justices sitting on
 December 31 of each year from 1790 to 2022.
 
@@ -305,3 +305,13 @@ court_years |>
 ```
 
 `r if (knitr::is_html_output()) "</details>"`
+
+```{=latex}
+\normalsize
+```
+
+# Source
+
+Epstein, Lee, Thomas G. Walker, Nancy Staudt, Scott Hendrickson, and Jason Roberts.
+(2022). "The U.S. Supreme Court Justices Database." October 28. At:
+<https://epstein.usc.edu/justicesdata>.
