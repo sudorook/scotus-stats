@@ -1,0 +1,17 @@
+---
+title: SCOTUS stats
+date: "`r Sys.Date()`"
+output: pdf_document
+---
+
+## Hello
+
+```{r}
+library(tidyverse)
+set.seed(142857)
+```
+
+```{r}
+tbl <- tibb
+```
+
