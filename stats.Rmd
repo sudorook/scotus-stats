@@ -6,6 +6,8 @@ output:
     toc: true
     self_contained: true
     mathjax: null
+  pdf_document:
+    toc: true
 ---
 
 ```{r setup, include=FALSE}
@@ -278,8 +280,11 @@ stints |>
 
 # Yearly figures
 
-<details>
-<summary>Show the table</summary>
+`r if (knitr::is_html_output()) "<details><summary>Show the table</summary>"`
+
+```{=latex}
+\scriptsize\setlength{\tabcolsep}{3pt}
+```
 
 ```{r table}
 court_years |>
@@ -297,4 +302,4 @@ court_years |>
   knitr::kable(digits = 1)
 ```
 
-</details>
+`r if (knitr::is_html_output()) "</details>"`
