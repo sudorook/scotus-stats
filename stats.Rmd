@@ -105,8 +105,10 @@ court_years |>
   labs(x = NULL, y = "share of court")
 ```
 
-Ivy League counts undergraduate, law and graduate study. Only the last law
-school attended is recorded, so the share may be slightly low.
+Ivy League counts undergraduate, law and graduate study. The database records only
+the last school attended at each level, so up to eight justices could be missing
+from the Ivy League count. Military service covers the years before nomination and
+leaves out civilian jobs.
 
 ## Law school
 
@@ -123,11 +125,17 @@ reading law instead, so this shows how they trained, not whether they did.
 plot_mix(family_status, rev(ordered_blues))
 ```
 
+This is the family's status for most of the justice's childhood.
+
 ## Religion
 
 ```{r religion}
 plot_mix(religion, categorical)
 ```
+
+"Other Protestant" includes justices recorded only as Protestant. Sources disagree on
+whether some justices were Episcopalian or Presbyterian; the database uses the
+affiliation cited most often.
 
 # Leaving the court
 
@@ -200,7 +208,8 @@ abroad <- origins |>
   deframe()
 ```
 
-Grey states have none. Not on the map:
+Grey states have none. Catron's birthplace is uncertain; the database uses
+Pennsylvania. Not on the map:
 
 - Born abroad: `r abroad[["Born"]]`
 - Grew up abroad: `r abroad[["Grew up"]]`
@@ -210,13 +219,13 @@ Grey states have none. Not on the map:
 Each dot is one period of service, so Hughes and Rutledge appear twice. The chart of
 children has one dot per justice.
 
-## Age at appointment
+## Age at nomination
 
 ```{r age-appointed}
 ggplot(stints, aes(start, age_start)) +
   trend +
   geom_point(colour = blue, size = 2) +
-  labs(x = "date of appointment", y = "age at appointment")
+  labs(x = "date sworn in", y = "age at nomination")
 ```
 
 ## Age at departure
@@ -264,7 +273,7 @@ stints |>
   trend +
   geom_point(colour = blue, size = 2) +
   scale_y_continuous(breaks = seq(0, 12, 3)) +
-  labs(x = "date of first appointment", y = "children")
+  labs(x = "date first sworn in", y = "children")
 ```
 
 # Yearly figures
