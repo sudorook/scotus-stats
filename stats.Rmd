@@ -1,17 +1,291 @@
 ---
 title: SCOTUS stats
-date: "`r Sys.Date()`"
-output: pdf_document
+date: "`r format(Sys.time(), '%Y-%m-%d', tz = 'America/Denver')`"
+output:
+  html_document:
+    toc: true
+    self_contained: true
+    mathjax: null
 ---
 
-## Hello
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(
+  echo = FALSE, message = FALSE,
+  fig.width = 8, fig.height = 4.2, dpi = 144, out.width = "100%"
+)
+source("stats.R")
 
-```{r}
-library(tidyverse)
-set.seed(142857)
+blue <- "#2a78d6"
+orange <- "#eb6834"
+categorical <- c(blue, orange, "#1baf7a", "#eda100", "#e87ba4", "#008300")
+# Light to dark, for ordered categories.
+ordered_blues <- c("#86b6ef", "#5598e7", "#2a78d6", "#1c5cab", "#0d366b")
+
+theme_set(
+  theme_minimal(base_size = 12) +
+    theme(
+      panel.grid.minor = element_blank(),
+      panel.grid.major = element_line(colour = "#e6e5e1", linewidth = 0.3),
+      legend.position = "top", legend.justification = "left",
+      legend.title = element_blank(),
+      strip.text = element_text(hjust = 0, face = "bold"),
+      plot.title.position = "plot"
+    )
+)
+
+percent <- scales::label_percent(accuracy = 1)
+year_axis <- scale_x_continuous(breaks = seq(1800, 2020, 40), expand = expansion(mult = 0.01))
+
+# Share of the sitting court in each category of a trait, by year.
+plot_mix <- function(trait, colours) {
+  court_years |>
+    count(year, value = {{ trait }}) |>
+    complete(year, value, fill = list(n = 0)) |>
+    mutate(share = n / sum(n), .by = year) |>
+    ggplot(aes(year, share, fill = value)) +
+    geom_area(colour = "white", linewidth = 0.4, outline.type = "upper") +
+    scale_fill_manual(values = colours) +
+    scale_y_continuous(labels = percent, expand = expansion(0)) +
+    year_axis +
+    labs(x = NULL, y = "share of court")
+}
+
+# Mean and median of a measure across the sitting court, by year.
+plot_average <- function(measure, ylab) {
+  court_years |>
+    summarise(Mean = mean({{ measure }}), Median = median({{ measure }}), .by = year) |>
+    pivot_longer(c(Mean, Median)) |>
+    ggplot(aes(year, value, colour = name)) +
+    geom_line(linewidth = 0.8) +
+    scale_colour_manual(values = c(Mean = blue, Median = orange)) +
+    year_axis +
+    labs(x = NULL, y = ylab)
+}
+
+trend <- geom_smooth(method = "loess", formula = y ~ x, colour = "#52514e", fill = "#c3c2b7", linewidth = 0.8)
 ```
 
-```{r}
-tbl <- tibb
+The data is the [U.S. Supreme Court Justices Database](https://epstein.usc.edu/justicesdata)
+(October 2022). Charts of the court over time show the justices sitting on
+December 31 of each year from 1790 to 2022.
+
+# The court over time
+
+## Age
+
+```{r age}
+plot_average(age, "age (years)")
 ```
 
+## Length of service
+
+Years served so far by the sitting justices. Hughes left in 1916 and came back
+in 1930, so his count restarts.
+
+```{r tenure}
+plot_average(served, "years on the court")
+```
+
+## Ivy League, judicial families and military service
+
+```{r shares, fig.height=6.5}
+court_years |>
+  summarise(
+    `Attended an Ivy League school` = mean(ivy),
+    `Family tradition of judicial service` = mean(judicial_family),
+    `Served in the military` = mean(military),
+    .by = year
+  ) |>
+  pivot_longer(-year) |>
+  ggplot(aes(year, value)) +
+  geom_line(colour = blue, linewidth = 0.8) +
+  facet_wrap(vars(name), ncol = 1) +
+  scale_y_continuous(labels = percent, limits = c(0, 1)) +
+  year_axis +
+  labs(x = NULL, y = "share of court")
+```
+
+Ivy League counts undergraduate, law and graduate study. Only the last law
+school attended is recorded, so the share may be slightly low.
+
+## Law school
+
+```{r law-school}
+plot_mix(law_school, rev(ordered_blues[c(1, 3, 5)]))
+```
+
+All `r sum(people$law_school == "None")` justices without law school trained by
+reading law instead, so this shows how they trained, not whether they did.
+
+## Family economic status
+
+```{r family-status}
+plot_mix(family_status, rev(ordered_blues))
+```
+
+## Religion
+
+```{r religion}
+plot_mix(religion, categorical)
+```
+
+# Leaving the court
+
+```{r departures}
+left <- filter(stints, !is.na(end))
+final <- slice_max(stints, start, by = name) |> filter(!is.na(end))
+died <- sum(final$reason_code == 3)
+groups <- count(left, reason_group)
+n_group <- function(g) groups$n[groups$reason_group == g]
+```
+
+**`r percent(died / nrow(final))` of justices who have left the court died in
+office** (`r died` of `r nrow(final)`). Among those who left alive, old age or poor
+health was far more common than another position: `r n_group("Age or health")`
+departures against `r n_group("Another position or candidacy")`.
+
+```{r reasons, fig.height=3}
+groups |>
+  ggplot(aes(n, fct_reorder(reason_group, n))) +
+  geom_col(fill = blue, width = 0.6) +
+  geom_text(aes(label = n), hjust = -0.4, colour = "#0b0b0b") +
+  scale_x_continuous(expand = expansion(mult = c(0, 0.08))) +
+  labs(x = "departures", y = NULL) +
+  theme(panel.grid.major.y = element_blank())
+```
+
+This counts all `r nrow(left)` departures, because Hughes and Rutledge each left
+twice. The database keeps only the first reason cited at the time, so it cannot
+show whether a justice timed a retirement politically.
+
+Those who left for another position or to run for office:
+
+```{r positions}
+left |>
+  filter(reason_group == "Another position or candidacy") |>
+  arrange(end) |>
+  transmute(Justice = name, Left = year(end), `Next position` = next_position) |>
+  knitr::kable()
+```
+
+# Where justices came from
+
+```{r map, fig.height=3.6}
+us <- c(str_to_lower(state.name), "district of columbia")
+origins <- people |>
+  select(name, Born = birth_state, `Grew up` = childhood_state) |>
+  pivot_longer(-name, names_to = "panel", values_to = "region")
+
+state_map <- map_data("state")
+state_map |>
+  cross_join(distinct(origins, panel)) |>
+  left_join(count(origins, panel, region), join_by(panel, region)) |>
+  ggplot(aes(long, lat, group = group, fill = n)) +
+  geom_polygon(colour = "white", linewidth = 0.2) +
+  facet_wrap(vars(panel)) +
+  scale_fill_gradient(low = "#cde2fb", high = "#0d366b", na.value = "#f0efec") +
+  coord_quickmap() +
+  theme_void(base_size = 12) +
+  theme(legend.position = "bottom", strip.text = element_text(face = "bold")) +
+  labs(fill = "justices")
+```
+
+```{r abroad}
+abroad <- origins |>
+  filter(!region %in% us) |>
+  summarise(
+    text = paste0(name, " (", str_to_title(region), ")", collapse = "; "),
+    .by = panel
+  ) |>
+  deframe()
+```
+
+Grey states have none. Not on the map:
+
+- Born abroad: `r abroad[["Born"]]`
+- Grew up abroad: `r abroad[["Grew up"]]`
+
+# Individual justices
+
+Each dot is one period of service, so Hughes and Rutledge appear twice. The chart of
+children has one dot per justice.
+
+## Age at appointment
+
+```{r age-appointed}
+ggplot(stints, aes(start, age_start)) +
+  trend +
+  geom_point(colour = blue, size = 2) +
+  labs(x = "date of appointment", y = "age at appointment")
+```
+
+## Age at departure
+
+```{r age-left}
+ggplot(left, aes(end, age_end)) +
+  trend +
+  geom_point(colour = blue, size = 2) +
+  labs(x = "date of departure", y = "age at departure")
+```
+
+## Length of tenure
+
+```{r tenure-left}
+left <- mutate(left, rest_of_career = reason_code %in% 1:3)
+ggplot(left, aes(end, tenure)) +
+  trend +
+  geom_point(aes(colour = if_else(rest_of_career, "Age, health or death", "Any other reason")), size = 2) +
+  scale_colour_manual(values = c(blue, orange)) +
+  labs(x = "date of departure", y = "years on the court")
+```
+
+Only those who left because of age, health or death, by whether their family had a
+tradition of judicial service:
+
+```{r tenure-career}
+left |>
+  filter(rest_of_career) |>
+  left_join(people, join_by(name)) |>
+  ggplot(aes(end, tenure)) +
+  trend +
+  geom_point(aes(colour = if_else(judicial_family, "Judicial family", "No judicial family")), size = 2) +
+  scale_colour_manual(values = c(orange, blue)) +
+  labs(x = "date of departure", y = "years on the court")
+```
+
+## Number of children
+
+```{r children}
+stints |>
+  slice_min(start, by = name) |>
+  left_join(people, join_by(name)) |>
+  filter(!is.na(children)) |>
+  ggplot(aes(start, children)) +
+  trend +
+  geom_point(colour = blue, size = 2) +
+  scale_y_continuous(breaks = seq(0, 12, 3)) +
+  labs(x = "date of first appointment", y = "children")
+```
+
+# Yearly figures
+
+<details>
+<summary>Show the table</summary>
+
+```{r table}
+court_years |>
+  summarise(
+    Justices = n(),
+    `Mean age` = mean(age), `Median age` = median(age),
+    `Mean years served` = mean(served), `Median years served` = median(served),
+    `Ivy League` = percent(mean(ivy)),
+    `Law school` = percent(mean(law_school != "None")),
+    `Judicial family` = percent(mean(judicial_family)),
+    Military = percent(mean(military)),
+    .by = year
+  ) |>
+  rename(Year = year) |>
+  knitr::kable(digits = 1)
+```
+
+</details>
