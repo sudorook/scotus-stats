@@ -71,6 +71,8 @@ The data is the [U.S. Supreme Court Justices Database](https://epstein.usc.edu/j
 (October 2022). Charts of the court over time show the justices sitting on
 December 31 of each year from 1790 to 2022.
 
+`r if (knitr::is_html_output()) "[Download as PDF](stats.pdf)"`
+
 # The court over time
 
 ## Age

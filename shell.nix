@@ -1,6 +1,12 @@
-# Render the report to output/stats.html and output/stats.pdf with:
-#   nix-shell --run "Rscript -e 'rmarkdown::render(\"stats.Rmd\", \"all\", output_dir = \"output\")'"
-{ pkgs ? import <nixpkgs> { } }:
+# Render the report with: nix-shell --run ./render.sh
+{ pkgs ? import
+    # nixos-26.11, pinned so that every machine builds with the same versions.
+    (builtins.fetchTarball {
+      url = "https://releases.nixos.org/nixos/26.11/nixos-26.11.937.dd3cfcafd316/nixexprs.tar.xz";
+      sha256 = "sha256-kTFKIqEYYC5XSV9vsMic8DpG/0cu+c0KPrglSt/AA0E=";
+    })
+    { }
+}:
 
 pkgs.mkShell {
   packages = [
@@ -13,4 +19,7 @@ pkgs.mkShell {
       bookmark footnotehyper framed microtype multirow parskip upquote xurl
     ]))
   ];
+
+  # Use the same chart font everywhere, including on CI machines without fonts.
+  FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.dejavu_fonts ]; };
 }
